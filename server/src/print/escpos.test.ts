@@ -1,13 +1,30 @@
 import assert from "node:assert/strict";
 import net from "node:net";
 import { describe, it } from "node:test";
-import { buildBillSlip, buildDayReport, buildTestSlip, columnsFor } from "./escpos.js";
+import { buildBillSlip, buildDayReport, buildKotSlip, buildTestSlip, columnsFor } from "./escpos.js";
 import { printerErrorMessage, sendToPrinter } from "./send.js";
 
 describe("test slip", () => {
   it("uses 46 columns for 78 mm paper and 32 for 58 mm", () => {
     assert.equal(columnsFor(78), 46);
     assert.equal(columnsFor(58), 32);
+  });
+
+  it("centers the kitchen ticket and leaves space on the left", () => {
+    const slip = buildKotSlip({
+      hotelName: "Palm Court",
+      tableName: "2",
+      paperWidth: 78,
+      now: new Date("2026-11-25T10:00:00Z"),
+      lines: [{ qty: 2, name: "Roti", note: "less spicy" }],
+    });
+    const text = slip.toString("ascii");
+    assert.ok(slip.includes(Buffer.from([0x1b, 0x61, 0x01])));
+    assert.equal(slip.includes(Buffer.from([0x1b, 0x61, 0x00])), false);
+    assert.ok(slip.includes(Buffer.from([0x1d, 0x4c, 36, 0x00])));
+    assert.match(text, /KITCHEN/);
+    assert.match(text, /2  Roti/);
+    assert.match(text, /less spicy/);
   });
 
   it("prints the GST total, then the discount, then the net amount", () => {

@@ -41,6 +41,9 @@ export function buildTestSlip(options: {
   );
 }
 
+const KITCHEN_LEFT_CHARS = 3;
+const FONT_A_DOTS = 12;
+
 export function buildKotSlip(options: {
   hotelName: string;
   tableName: string;
@@ -50,10 +53,12 @@ export function buildKotSlip(options: {
   now: Date;
   lines: Array<{ qty: number; name: string; note: string }>;
 }): Buffer {
-  const columns = columnsFor(options.paperWidth);
+  const columns = Math.max(columnsFor(options.paperWidth) - KITCHEN_LEFT_CHARS, 16);
   const rule = "-".repeat(columns);
+  const margin = KITCHEN_LEFT_CHARS * FONT_A_DOTS;
   const body: Array<number[] | string> = [
     [ESC, 0x40],
+    [GS, 0x4c, margin & 0xff, (margin >> 8) & 0xff],
     [ESC, 0x61, 0x01],
     [ESC, 0x45, 0x01],
     "KITCHEN\n",
@@ -66,13 +71,12 @@ export function buildKotSlip(options: {
     ...(options.guestName?.trim() ? [ascii(options.guestName.trim()), "\n"] : []),
     ascii(formatWhen(options.now)),
     "\n",
-    [ESC, 0x61, 0x00],
     rule,
     "\n",
   ];
   for (const line of options.lines) {
     body.push(ascii(`${line.qty}  ${line.name}`), "\n");
-    if (line.note.trim()) body.push(ascii(`   ${line.note.trim()}`), "\n");
+    if (line.note.trim()) body.push(ascii(line.note.trim()), "\n");
   }
   body.push(rule, "\n\n\n", [GS, 0x56, 0x42, 0x00]);
   return concat(...body);
